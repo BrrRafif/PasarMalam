@@ -23,7 +23,7 @@ public class StanKaleng : MonoBehaviour
         Vector3 b = transform.position; b.y = 0f;
         dekat = Vector3.Distance(a, b) < jarakInteraksi;
 
-        if (!SedangMain && dekat && Input.GetKeyDown(KeyCode.E)) Mulai();
+        if (!SedangMain && dekat && pemain.bisaBergerak && Input.GetKeyDown(KeyCode.E)) Mulai();
         else if (SedangMain && Input.GetKeyDown(KeyCode.Q)) Selesai();
 
         if (SedangMain)

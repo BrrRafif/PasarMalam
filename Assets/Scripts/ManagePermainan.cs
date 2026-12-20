@@ -29,7 +29,7 @@ public class ManagePermainan : MonoBehaviour
     public int[] tingkatPerRonde = { 0, 0, 1, 1, 2 };   // indeks ke 'tingkat' untuk ronde 1..5
     public int poinPerKaleng = 10;
     public int bonusPerBola = 20;
-    public float tungguBolaTerakhir = 3.5f;             // detik menunggu kaleng berhenti setelah bola terakhir
+    public float tungguBolaTerakhir = 1.5f;             // detik menunggu kaleng berhenti setelah bola terakhir
     public float jedaAntarRonde = 2.5f;
 
     [Header("Event (dipakai di tahap 7: hadiah, kembang api)")]

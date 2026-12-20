@@ -44,6 +44,9 @@ public class ManageUI : MonoBehaviour
     enum Bantuan { Jalan, Lempar, Lengkap }
 
     bool diMenu;
+    bool sudahMulai;
+    bool jeda;
+    int frameBukaJeda;
     bool bantuanTerbuka;
     int frameBukaBantuan;
     bool sudahLihatBantuanLempar;
@@ -70,7 +73,15 @@ public class ManageUI : MonoBehaviour
     {
         bool main = interaksi.SedangMain;
 
+        bool naik = bianglala != null && bianglala.SedangNaik;
+
+        if (!diMenu && !jeda && sudahMulai && !main && !naik && Input.GetKeyDown(KeyCode.Escape)) BukaJeda();
+        else if (jeda && !bantuanTerbuka && Time.frameCount > frameBukaJeda && Input.GetKeyDown(KeyCode.Escape)) TutupJeda();
+        
+        if (jeda) panelMenu.SetActive(!bantuanTerbuka);
+
         if (diMenu) PutarKameraMenu();
+        
         if (diMenu) panelMenu.SetActive(!bantuanTerbuka);
 
         // HUD
@@ -110,7 +121,7 @@ public class ManageUI : MonoBehaviour
 
         // efek pudar
         float target = bantuanTerbuka ? 1f : 0f;
-        panelBantuan.alpha = Mathf.MoveTowards(panelBantuan.alpha, target, Time.deltaTime * 4f);
+        panelBantuan.alpha = Mathf.MoveTowards(panelBantuan.alpha, target, Time.unscaledDeltaTime * 4f);
         panelBantuan.blocksRaycasts = panelBantuan.alpha > 0.01f;
 
         // Menang / Kalah
@@ -142,7 +153,8 @@ public class ManageUI : MonoBehaviour
             "<b>Shift</b>   berlari\n" +
             "<b>Mouse</b>   melihat sekeliling\n" +
             "<b>E</b>   interaksi\n" +
-            "<b>Esc</b>   melepas kursor\n" +
+            "<b>Spasi</b>   melompat\n" +
+            "<b>Esc</b>   menu / jeda\n" +
             "<b>H</b>   buka/tutup bantuan\n\n";
             
         string bola = "";
@@ -218,6 +230,8 @@ public class ManageUI : MonoBehaviour
 
     void TombolMulai()
     {
+        if (jeda){ TutupJeda(); return; }
+
         diMenu = false;
         panelMenu.SetActive(false);
 
@@ -227,15 +241,40 @@ public class ManageUI : MonoBehaviour
 
         pemain.bisaBergerak = true;
         pemain.KunciKursor(true);
-        BukaBantuan(Bantuan.Jalan);
+        
+        if (!sudahMulai) BukaBantuan(Bantuan.Jalan); 
+        sudahMulai = true;
+
+        TMP_Text teksMulai = tombolMulai.GetComponentInChildren<TMP_Text>();
+        if (teksMulai != null) teksMulai.text = "Lanjut";
     }
 
     void TombolKeluar()
     {
+        Time.timeScale = 1f;
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false; 
 #else
         Application.Quit();                                
 #endif
+    }
+
+        void BukaJeda()
+    {
+        jeda = true;
+        frameBukaJeda = Time.frameCount;     
+        panelMenu.SetActive(true);
+        pemain.bisaBergerak = false;
+        pemain.KunciKursor(false);           
+        Time.timeScale = 0f;                  
+    }
+
+    void TutupJeda()
+    {
+        jeda = false;
+        panelMenu.SetActive(false);
+        Time.timeScale = 1f;                
+        pemain.bisaBergerak = true;
+        pemain.KunciKursor(true);
     }
 }

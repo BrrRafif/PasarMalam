@@ -8,7 +8,8 @@ public class GerakPemain : MonoBehaviour
     public float kecepatanLari = 6f;         
     public float sensitivitasMouse = 2f;
     public float gravitasi = -9.81f;
-    public bool bisaBergerak = true;         
+    public bool bisaBergerak = true;      
+    public float lompat = 1.0f;
 
     CharacterController cc;
     float rotasiAtasBawah;                  
@@ -43,8 +44,11 @@ public class GerakPemain : MonoBehaviour
         if (arah.sqrMagnitude > 1f) arah.Normalize(); 
         float kecepatan = Input.GetKey(KeyCode.LeftShift) ? kecepatanLari : kecepatanJalan;
 
-        // 3) Gravitasi
+        // 3) lompat
         if (cc.isGrounded && kecepatanJatuh < 0f) kecepatanJatuh = -2f;
+        if (cc.isGrounded && Input.GetKeyDown(KeyCode.Space))
+            kecepatanJatuh = Mathf.Sqrt(lompat * -2f * gravitasi);
+
         kecepatanJatuh += gravitasi * Time.deltaTime;
 
         Vector3 gerak = arah * kecepatan + Vector3.up * kecepatanJatuh;
