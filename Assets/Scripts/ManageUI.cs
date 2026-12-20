@@ -5,11 +5,13 @@ using UnityEngine.UI;
 public class ManageUI : MonoBehaviour
 {
     [Header("Referensi permainan")]
-    public ManagePermainan manajer;
+    public ManagePermainan manage;             
     public LemparBola lemparBola;
-    public StanKaleng interaksi;
+    public StanKaleng interaksi;              
+    public ManageTembakBebek manageBebek;       
+    public StanKaleng interaksiBebek;          
     public GerakPemain pemain;
-    public NaikBianglala bianglala;
+    public NaikBianglala bianglala;         
 
     [Header("HUD")]
     public GameObject panelInfo;
@@ -21,188 +23,237 @@ public class ManageUI : MonoBehaviour
     public TMP_Text teksPetunjuk;
 
     [Header("Bantuan")]
-    public CanvasGroup panelBantuan;    
+    public CanvasGroup panelBantuan;
     public TMP_Text teksBantuan;
-    public TMP_Text teksTombolH;   
+    public TMP_Text teksTombolH;
 
-    [Header("Kondisi Menang / Kalah")]
+    [Header("Menang / Kalah")]
     public GameObject panelHasil;
     public TMP_Text teksJudulHasil;
     public TMP_Text teksDetailHasil;
 
-    [Header("Menu utama")]
+    [Header("Menu")]
     public GameObject panelMenu;
     public Button tombolMulai;
     public Button tombolBantuan;
     public Button tombolKeluar;
     public bool tampilkanMenuDiAwal = true;
-    public Vector3 pusatPutaran = new Vector3(0f, 0f, 10f);   
+    public Vector3 pusatPutaran = new Vector3(0f, 0f, 10f);
     public float jarakPutaran = 24f;
     public float tinggiPutaran = 11f;
-    public float kecepatanPutaran = 6f;                        
+    public float kecepatanPutaran = 6f;
 
-    enum Bantuan { Jalan, Lempar, Lengkap }
+    enum Bantuan { Jalan, Lempar, Bebek }
 
-    bool diMenu;
-    bool sudahMulai;
-    bool jeda;
-    int frameBukaJeda;
+    bool diMenu, jeda, sudahMulai;
     bool bantuanTerbuka;
-    int frameBukaBantuan;
-    bool sudahLihatBantuanLempar;
-    bool tadiMain;
+    int frameBukaBantuan, frameBukaJeda;
+    bool sudahLihatBantuanLempar, sudahLihatBantuanBebek;
+    bool tadiMain, tadiMainBebek;
     float sudutPutaran;
     Transform kamera;
     Vector3 posisiKameraAsal;
     Quaternion rotasiKameraAsal;
 
+    bool MainBebek { get { return interaksiBebek != null && interaksiBebek.SedangMain; } }
+    bool Naik { get { return bianglala != null && bianglala.SedangNaik; } }
+
     void Start()
     {
         tombolMulai.onClick.AddListener(TombolMulai);
-        tombolBantuan.onClick.AddListener(() => BukaBantuan(Bantuan.Lengkap));
+        tombolBantuan.onClick.AddListener(() => BukaBantuan(Bantuan.Jalan));
         tombolKeluar.onClick.AddListener(TombolKeluar);
 
         panelBantuan.alpha = 0f;
         panelHasil.SetActive(false);
 
         if (tampilkanMenuDiAwal) BukaMenu();
-        else { panelMenu.SetActive(false); BukaBantuan(Bantuan.Jalan); }
+        else { panelMenu.SetActive(false); sudahMulai = true; BukaBantuan(Bantuan.Jalan); }
     }
 
     void Update()
     {
         bool main = interaksi.SedangMain;
+        bool mainBebek = MainBebek;
+        bool naik = Naik;
 
-        bool naik = bianglala != null && bianglala.SedangNaik;
-
-        if (!diMenu && !jeda && sudahMulai && !main && !naik && Input.GetKeyDown(KeyCode.Escape)) BukaJeda();
-        else if (jeda && !bantuanTerbuka && Time.frameCount > frameBukaJeda && Input.GetKeyDown(KeyCode.Escape)) TutupJeda();
-        
-        if (jeda) panelMenu.SetActive(!bantuanTerbuka);
+        // Menu jeda
+        if (!diMenu && !jeda && sudahMulai && pemain.bisaBergerak && !main && !mainBebek && !naik
+            && Input.GetKeyDown(KeyCode.Escape))
+            BukaJeda();
+        else if (jeda && !bantuanTerbuka && Time.frameCount > frameBukaJeda && Input.GetKeyDown(KeyCode.Escape))
+            TutupJeda();
 
         if (diMenu) PutarKameraMenu();
-        
-        if (diMenu) panelMenu.SetActive(!bantuanTerbuka);
+        if (diMenu || jeda) panelMenu.SetActive(!bantuanTerbuka);   
 
         // HUD
-        bool tampilHUD = main && !diMenu;
+        bool tampilHUD = (main || mainBebek) && !diMenu;
         panelInfo.SetActive(tampilHUD);
         bidikan.SetActive(tampilHUD);
-        barTenaga.SetActive(tampilHUD);
-        if (tampilHUD) PerbaruiHUD();
+        barTenaga.SetActive(main && !diMenu);          
+        if (main) HUDLemparKaleng();
+        else if (mainBebek) HUDTembakBebek();
 
-        if (diMenu) teksPetunjuk.text = "";
-        
-        else if (bianglala != null && bianglala.SedangNaik)
-        teksPetunjuk.text = bianglala.durasiNaik > 0f
-        ? "<b>Q</b> turun   •   sisa " + Mathf.CeilToInt(bianglala.SisaWaktu) + " detik" : "<b>Q</b> untuk turun";
-        
-        else if (bianglala != null && bianglala.Dekat) teksPetunjuk.text = "Tekan <b>E</b> untuk naik Bianglala";
-        else if (main) teksPetunjuk.text = "<b>Q</b> keluar   •   <b>R</b> ulang dari ronde 1";
+        // Petunjuk bawah layar
+        if (diMenu || jeda) teksPetunjuk.text = "";
+        else if (naik) teksPetunjuk.text = "<b>Q</b> turun";
+        else if (main || mainBebek) teksPetunjuk.text = "<b>Q</b> keluar   •   <b>R</b> ulang";
         else if (interaksi.Dekat) teksPetunjuk.text = "Tekan <b>E</b> untuk bermain " + interaksi.namaStan;
+        else if (interaksiBebek != null && interaksiBebek.Dekat) teksPetunjuk.text = "Tekan <b>E</b> untuk bermain " + interaksiBebek.namaStan;
+        else if (bianglala != null && bianglala.Dekat) teksPetunjuk.text = "Tekan <b>E</b> untuk naik Bianglala";
         else teksPetunjuk.text = "";
 
-        teksTombolH.gameObject.SetActive(!diMenu);
+        teksTombolH.gameObject.SetActive(!diMenu && !jeda);
 
         // Bantuan
-        // pertama kali masuk
-        if (main && !tadiMain && !sudahLihatBantuanLempar)
-        {
-            sudahLihatBantuanLempar = true;
-            BukaBantuan(Bantuan.Lempar);
-        }
+        if (main && !tadiMain && !sudahLihatBantuanLempar) { sudahLihatBantuanLempar = true; BukaBantuan(Bantuan.Lempar); }
+        if (mainBebek && !tadiMainBebek && !sudahLihatBantuanBebek) { sudahLihatBantuanBebek = true; BukaBantuan(Bantuan.Bebek); }
         tadiMain = main;
+        tadiMainBebek = mainBebek;
 
-        // menutup bantuan
         if (bantuanTerbuka && Time.frameCount > frameBukaBantuan && Input.anyKeyDown)
             bantuanTerbuka = false;
-        else if (!bantuanTerbuka && !diMenu && Input.GetKeyDown(KeyCode.H))
-            BukaBantuan(main ? Bantuan.Lempar : Bantuan.Jalan);
+        else if (!bantuanTerbuka && !diMenu && !jeda && (main || mainBebek || pemain.bisaBergerak) && Input.GetKeyDown(KeyCode.H))
+            BukaBantuan(main ? Bantuan.Lempar : mainBebek ? Bantuan.Bebek : Bantuan.Jalan);
 
-        // efek pudar
-        float target = bantuanTerbuka ? 1f : 0f;
-        panelBantuan.alpha = Mathf.MoveTowards(panelBantuan.alpha, target, Time.unscaledDeltaTime * 4f);
+        panelBantuan.alpha = Mathf.MoveTowards(panelBantuan.alpha, bantuanTerbuka ? 1f : 0f, Time.unscaledDeltaTime * 4f);
         panelBantuan.blocksRaycasts = panelBantuan.alpha > 0.01f;
 
         // Menang / Kalah
-        ManagePermainan.Status s = manajer.StatusSekarang;
-        bool tampilHasil = main && !diMenu && (s == ManagePermainan.Status.Menang || s == ManagePermainan.Status.Gagal);
+        bool tampilHasil = false;
+        if (!diMenu && main)
+            tampilHasil = HasilLemparKaleng();
+        else if (!diMenu && mainBebek)
+            tampilHasil = HasilTembakBebek();
         panelHasil.SetActive(tampilHasil);
-        if (tampilHasil) PerbaruiHasil(s);
     }
 
     // HUD
-    void PerbaruiHUD()
+    void HUDLemparKaleng()
     {
         teksInfo.text =
-            "<b>RONDE " + manajer.Ronde + "/" + manajer.JumlahRonde + "</b>\n" +
-            "Skor     <b>" + manajer.Skor + "</b>\n" +
-            "Bola     <b>" + manajer.SisaBola + "</b> / " + manajer.TingkatSekarang.jumlahBola + "\n" +
-            "Kaleng   <b>" + manajer.susunan.JumlahJatuh + "</b> / " + manajer.susunan.JumlahKaleng;
+            "<b>RONDE " + manage.Ronde + "/" + manage.JumlahRonde + "</b>\n" +
+            "Skor     <b>" + manage.Skor + "</b>\n" +
+            "Bola     <b>" + manage.SisaBola + "</b> / " + manage.TingkatSekarang.jumlahBola + "\n" +
+            "Kaleng   <b>" + manage.susunan.JumlahJatuh + "</b> / " + manage.susunan.JumlahKaleng;
 
         float t = lemparBola.Tenaga;
         isiTenaga.localScale = new Vector3(t, 1f, 1f);
         warnaIsiTenaga.color = Color.Lerp(new Color(0.3f, 1f, 0.4f), new Color(1f, 0.25f, 0.2f), t);
     }
 
+    void HUDTembakBebek()
+    {
+        string mulai = manageBebek.StatusSekarang == ManageTembakBebek.Status.Siap
+            ? "\n<size=80%><color=#FFD84A>Tembak untuk mulai!</color></size>" : "";
+        teksInfo.text =
+            "<b>TEMBAK BEBEK</b>\n" +
+            "Waktu    <b>" + Mathf.CeilToInt(manageBebek.SisaWaktu) + "</b> dtk\n" +
+            "Skor     <b>" + manageBebek.Skor + "</b> / " + manageBebek.skorTarget + mulai;
+    }
+
     // Bantuan
     void BukaBantuan(Bantuan jenis)
     {
-        string jalan =
-            "<b>W A S D</b>   berjalan\n" +
-            "<b>Shift</b>   berlari\n" +
-            "<b>Mouse</b>   melihat sekeliling\n" +
-            "<b>E</b>   interaksi\n" +
-            "<b>Spasi</b>   melompat\n" +
-            "<b>Esc</b>   menu / jeda\n" +
-            "<b>H</b>   buka/tutup bantuan\n\n";
-            
-        string bola = "";
-        foreach (ManagePermainan.Tingkat t in manajer.tingkat)
-            bola += (bola.Length > 0 ? " / " : "") + t.nama + " " + t.jumlahBola;
+        if (jenis == Bantuan.Jalan)
+        {
+            teksBantuan.text =
+                "<b>W A S D</b>   berjalan\n" +
+                "<b>Shift</b>   berlari\n" +
+                "<b>Spasi</b>   melompat\n" +
+                "<b>Mouse</b>   melihat sekeliling\n" +
+                "<b>E</b>   interaksi (stan / bianglala)\n" +
+                "<b>Esc</b>   menu / jeda\n" +
+                "<b>H</b>   buka/tutup bantuan\n";
+        }
+        else if (jenis == Bantuan.Lempar)
+        {
+            string bola = "";
+            foreach (ManagePermainan.Tingkat t in manage.tingkat)
+                bola += (bola.Length > 0 ? " / " : "") + t.nama + " " + t.jumlahBola;
 
-        string lempar =
-            "<b>Mouse</b>   membidik\n" +
-            "<b>Tahan klik kiri</b>   mengisi tenaga (naik-turun)\n" +
-            "<b>Lepas klik</b>   melempar bola\n" +
-            "<b>Q</b>   keluar        <b>R</b>   ulang dari ronde 1\n\n" +
-            "<b>Aturan:</b> " + manajer.JumlahRonde + " ronde, jatuhkan semua kaleng.\n" +
-            "Bola per ronde: " + bola + ".\n" +
-            "Skor " + manajer.poinPerKaleng + " per kaleng, bonus " + manajer.bonusPerBola + " per bola sisa.\n" +
-            "Bola habis = kembali ke ronde 1.\n";
+            teksBantuan.text =
+                "<align=center><size=130%><b>LEMPAR KALENG</b></size></align>\n\n" +
+                "<b>Mouse</b>   membidik\n" +
+                "<b>Tahan klik kiri</b>   mengisi tenaga (naik-turun)\n" +
+                "<b>Lepas klik</b>   melempar bola\n" +
+                "<b>Q</b>   keluar        <b>R</b>   ulang dari ronde 1\n\n" +
+                "<b>Aturan:</b> " + manage.JumlahRonde + " ronde, jatuhkan semua kaleng.\n" +
+                "Bola per ronde: " + bola + ".\n" +
+                "Skor " + manage.poinPerKaleng + " per kaleng, bonus " + manage.bonusPerBola + " per bola sisa.\n" +
+                "Bola habis = kembali ke ronde 1.\n";
+        }
+        else
+        {
+            teksBantuan.text =
+                "<align=center><size=130%><b>TEMBAK BEBEK</b></size></align>\n\n" +
+                "<b>Mouse</b>   membidik\n" +
+                "<b>Klik kiri</b>   menembak\n" +
+                "<b>Q</b>   keluar        <b>R</b>   ulang\n\n" +
+                "<b>Aturan:</b> capai skor <b>" + manageBebek.skorTarget + "</b> dalam <b>" + manageBebek.durasi + " detik</b>.\n" +
+                "Waktu mulai saat tembakan pertama. Peluru tidak terbatas.\n" +
+                "<color=#FFD84A>Kuning 10</color>   <color=#5BD35B>Hijau 20</color>   <color=#FF4A4A>Merah 30</color>\n";
+        }
 
-        string isi = jenis == Bantuan.Jalan ? jalan
-                   : jenis == Bantuan.Lempar ? lempar
-                   : jalan;
-
-        teksBantuan.text = isi;
         bantuanTerbuka = true;
-        frameBukaBantuan = Time.frameCount;
+        frameBukaBantuan = Time.frameCount; 
     }
 
     // Menang / Kalah
 
-    void PerbaruiHasil(ManagePermainan.Status s)
+    bool HasilLemparKaleng()
     {
+        ManagePermainan.Status s = manage.StatusSekarang;
         if (s == ManagePermainan.Status.Menang)
         {
-            teksJudulHasil.text = "SELAMAT!";
-            teksJudulHasil.color = new Color(1f, 0.85f, 0.25f);
-            teksDetailHasil.text =
-                "Skor akhir: <b>" + manajer.Skor + "</b>\n\n" +
-                "<size=80%><b>R</b> main lagi   •   <b>Q</b> keluar</size>";
+            TampilHasil(true, "SELAMAT!",
+                "Semua " + manage.JumlahRonde + " ronde selesai\n" +
+                "Skor akhir: <b>" + manage.Skor + "</b>\n\n" +
+                "<size=80%><b>R</b> main lagi   •   <b>Q</b> keluar</size>");
+            return true;
         }
-        else
+        if (s == ManagePermainan.Status.Gagal)
         {
-            teksJudulHasil.text = "BOLA HABIS!";
-            teksJudulHasil.color = new Color(1f, 0.35f, 0.3f);
-            teksDetailHasil.text =
+            TampilHasil(false, "BOLA HABIS!",
                 "Masih ada kaleng yang berdiri\n" +
-                "Skor: <b>" + manajer.Skor + "</b>";
+                "Skor: <b>" + manage.Skor + "</b>\n\n" +
+                "<size=80%>Kembali ke ronde 1...</size>");
+            return true;
         }
+        return false;
     }
 
-    // Menu
+    bool HasilTembakBebek()
+    {
+        ManageTembakBebek.Status s = manageBebek.StatusSekarang;
+        if (s == ManageTembakBebek.Status.Menang)
+        {
+            TampilHasil(true, "SELAMAT!",
+                "Waktu permainan: " + Mathf.CeilToInt(manageBebek.durasi - manageBebek.SisaWaktu) + " detik\n" +
+                "Skor: <b>" + manageBebek.Skor + "</b> / " + manageBebek.skorTarget + "\n\n" +
+                "<size=80%><b>R</b> main lagi   •   <b>Q</b> keluar</size>");
+            return true;
+        }
+        if (s == ManageTembakBebek.Status.Gagal)
+        {
+            TampilHasil(false, "WAKTU HABIS!",
+                "Skor belum mencapai target\n" +
+                "Skor: <b>" + manageBebek.Skor + "</b> / " + manageBebek.skorTarget + "\n\n" +
+                "<size=80%><b>R</b> coba lagi   •   <b>Q</b> keluar</size>");
+            return true;
+        }
+        return false;
+    }
+
+    void TampilHasil(bool menang, string judul, string detail)
+    {
+        teksJudulHasil.text = judul;
+        teksJudulHasil.color = menang ? new Color(1f, 0.85f, 0.25f) : new Color(1f, 0.35f, 0.3f);
+        teksDetailHasil.text = detail;
+    }
+
+    // Menu utama
 
     void BukaMenu()
     {
@@ -210,16 +261,16 @@ public class ManageUI : MonoBehaviour
         panelMenu.SetActive(true);
         pemain.bisaBergerak = false;
 
+        if (pemain.kamera == null) pemain.kamera = Camera.main.transform;
         kamera = pemain.kamera;
         posisiKameraAsal = kamera.localPosition;
         rotasiKameraAsal = kamera.localRotation;
         kamera.SetParent(null, true);
     }
 
-    // animasi berputar di menu
     void PutarKameraMenu()
     {
-        Cursor.lockState = CursorLockMode.None; 
+        Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
         sudutPutaran += kecepatanPutaran * Time.deltaTime;
@@ -230,19 +281,19 @@ public class ManageUI : MonoBehaviour
 
     void TombolMulai()
     {
-        if (jeda){ TutupJeda(); return; }
+        if (jeda) { TutupJeda(); return; }
 
         diMenu = false;
         panelMenu.SetActive(false);
 
-        kamera.SetParent(pemain.transform, false);  
+        kamera.SetParent(pemain.transform, false);
         kamera.localPosition = posisiKameraAsal;
         kamera.localRotation = rotasiKameraAsal;
 
         pemain.bisaBergerak = true;
         pemain.KunciKursor(true);
-        
-        if (!sudahMulai) BukaBantuan(Bantuan.Jalan); 
+
+        if (!sudahMulai) BukaBantuan(Bantuan.Jalan);
         sudahMulai = true;
 
         TMP_Text teksMulai = tombolMulai.GetComponentInChildren<TMP_Text>();
@@ -253,27 +304,29 @@ public class ManageUI : MonoBehaviour
     {
         Time.timeScale = 1f;
 #if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false; 
+        UnityEditor.EditorApplication.isPlaying = false;
 #else
-        Application.Quit();                                
+        Application.Quit();
 #endif
     }
 
-        void BukaJeda()
+    // Menu jeda
+
+    void BukaJeda()
     {
         jeda = true;
-        frameBukaJeda = Time.frameCount;     
+        frameBukaJeda = Time.frameCount;
         panelMenu.SetActive(true);
         pemain.bisaBergerak = false;
-        pemain.KunciKursor(false);           
-        Time.timeScale = 0f;                  
+        pemain.KunciKursor(false);
+        Time.timeScale = 0f;             
     }
 
     void TutupJeda()
     {
         jeda = false;
         panelMenu.SetActive(false);
-        Time.timeScale = 1f;                
+        Time.timeScale = 1f;
         pemain.bisaBergerak = true;
         pemain.KunciKursor(true);
     }
