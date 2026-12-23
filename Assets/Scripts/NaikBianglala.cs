@@ -60,6 +60,8 @@ public class NaikBianglala : MonoBehaviour
 
         yaw = 180f;   
         pitch = 10f;
+        pemain.KunciKursor(true);
+        EfekSuara.Mainkan(EfekSuara.Jenis.Masuk, 0.7f);
     }
 
     void Turun()

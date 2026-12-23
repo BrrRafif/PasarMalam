@@ -43,6 +43,8 @@ public class ManagePermainan : MonoBehaviour
     public int Skor { get { return skorTersimpan + susunan.JumlahJatuh * poinPerKaleng; } }
     public Tingkat TingkatSekarang { get { return tingkat[tingkatPerRonde[Ronde - 1]]; } }
     public string Pesan { get; private set; }
+    public bool RekorBaru { get; private set; }
+    public int Rekor { get { return RekorSkor.LemparKaleng; } }
     public bool BolehLempar { get { return (StatusSekarang == Status.Siap || StatusSekarang == Status.Bermain) && SisaBola > 0; } }
 
     int skorTersimpan;      
@@ -94,6 +96,7 @@ public class ManagePermainan : MonoBehaviour
     public void MulaiPermainanBaru()
     {
         skorTersimpan = 0;
+        RekorBaru = false;
         MulaiRonde(1);
     }
 
@@ -131,6 +134,8 @@ public class ManagePermainan : MonoBehaviour
         {
             StatusSekarang = Status.Menang;
             Pesan = "SELAMAT! Semua ronde selesai. Skor akhir: " + skorTersimpan + "   (R = main lagi)";
+            RekorBaru = RekorSkor.SimpanLemparKaleng(skorTersimpan);
+            EfekSuara.Mainkan(EfekSuara.Jenis.Menang);
             saatMenang.Invoke();
         }
         else
@@ -138,14 +143,18 @@ public class ManagePermainan : MonoBehaviour
             StatusSekarang = Status.RondeSelesai;
             
             pewaktu = jedaAntarRonde;
+            EfekSuara.Mainkan(EfekSuara.Jenis.RondeSelesai, 0.8f);
             saatRondeSelesai.Invoke();
         }
     }
 
     void RondeGagal()
     {
+        // Skor yang sudah dikumpulkan tetap bisa menjadi rekor walau gagal
+        RekorBaru = RekorSkor.SimpanLemparKaleng(Skor);
         StatusSekarang = Status.Gagal;
         Pesan = "Bola habis! Kembali ke ronde 1...";
+        EfekSuara.Mainkan(EfekSuara.Jenis.Kalah, 0.8f);
         pewaktu = jedaAntarRonde + 0.5f;
         saatGagal.Invoke();
     }

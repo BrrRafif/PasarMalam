@@ -14,6 +14,7 @@ public class Bebek : MonoBehaviour
         if (SudahKena) return;
         SudahKena = true;
         manajer.TambahSkor(nilai);
+        EfekSuara.MainkanDi(EfekSuara.Jenis.KenaBebek, titik, 0.9f, nilai >= 30 ? 1.25f : nilai >= 20 ? 1.1f : 1f);
 
         if (prefabPercikan != null)
         {

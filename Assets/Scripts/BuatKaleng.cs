@@ -77,6 +77,7 @@ public class BuatKaleng : MonoBehaviour
                 Vector3 pos = transform.TransformPoint(new Vector3(x, y, 0f));
                 GameObject k = Instantiate(prefabKaleng, pos, transform.rotation, transform);
                 k.name = "Kaleng_" + b + "_" + i;
+                if (k.GetComponent<SuaraKaleng>() == null) k.AddComponent<SuaraKaleng>();
                 kaleng.Add(k.transform);
             }
         }

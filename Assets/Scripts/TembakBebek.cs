@@ -13,6 +13,7 @@ public class TembakBebek : MonoBehaviour
     public float jarakTembak = 30f;
 
     Quaternion rotasiDasar;
+    Camera kameraUtama;
     float yaw, pitch;
     bool tadiMain;
 
@@ -35,8 +36,10 @@ public class TembakBebek : MonoBehaviour
 
     void Tembak()
     {
-        manajer.MulaiJikaBelum();                     
-        Ray sinar = Camera.main.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        manajer.MulaiJikaBelum();
+        EfekSuara.Mainkan(EfekSuara.Jenis.Tembak, 0.8f, Random.Range(0.95f, 1.08f));
+        if (kameraUtama == null) kameraUtama = Camera.main;      // cache: Camera.main tidak dicari tiap tembakan
+        Ray sinar = kameraUtama.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
         if (Physics.Raycast(sinar, out RaycastHit hit, jarakTembak))
         {
             Bebek b = hit.collider.GetComponentInParent<Bebek>();

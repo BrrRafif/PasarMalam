@@ -28,6 +28,10 @@ public class StanKaleng : MonoBehaviour
 
         if (SedangMain)
         {
+            // Setelah Esc kursor terlepas; klik di dalam stan menguncinya kembali (selama game tidak dijeda)
+            if (Input.GetMouseButtonDown(0) && Cursor.lockState != CursorLockMode.Locked && Time.timeScale > 0f)
+                pemain.KunciKursor(true);
+
             float t = 1f - Mathf.Exp(-kecepatanKamera * Time.deltaTime);
             kamera.position = Vector3.Lerp(kamera.position, titikKamera.position, t);
             kamera.rotation = Quaternion.Slerp(kamera.rotation, titikKamera.rotation, t);
@@ -42,8 +46,9 @@ public class StanKaleng : MonoBehaviour
         kamera = pemain.kamera;
         posisiLokalAsal = kamera.localPosition;
         rotasiLokalAsal = kamera.localRotation;
-        kamera.SetParent(null, true);       
-
+        kamera.SetParent(null, true);
+        pemain.KunciKursor(true);
+        EfekSuara.Mainkan(EfekSuara.Jenis.Masuk, 0.7f);
     }
 
     void Selesai()
@@ -55,6 +60,7 @@ public class StanKaleng : MonoBehaviour
         kamera.localRotation = rotasiLokalAsal;
 
         pemain.bisaBergerak = true;
+        EfekSuara.Mainkan(EfekSuara.Jenis.Klik, 0.6f);
     }
     
     // Lingkaran jarak interaksi

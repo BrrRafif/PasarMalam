@@ -55,6 +55,16 @@ public class ManageUI : MonoBehaviour
     Vector3 posisiKameraAsal;
     Quaternion rotasiKameraAsal;
 
+    // Tur kamera sinematik (tombol tambahan di menu utama)
+    TurKamera turKamera;
+    Button tombolTur;
+    bool sedangTur;
+    Vector2 posisiKeluarAsal;
+
+    // Cache HUD: teks hanya dibangun ulang bila nilainya berubah (mengurangi alokasi string tiap frame)
+    int kunciHUD = int.MinValue;
+    string petunjukTerakhir;
+
     bool MainBebek { get { return interaksiBebek != null && interaksiBebek.SedangMain; } }
     bool Naik { get { return bianglala != null && bianglala.SedangNaik; } }
 
@@ -63,9 +73,18 @@ public class ManageUI : MonoBehaviour
         tombolMulai.onClick.AddListener(TombolMulai);
         tombolBantuan.onClick.AddListener(() => BukaBantuan(Bantuan.Jalan));
         tombolKeluar.onClick.AddListener(TombolKeluar);
+        BuatTombolTur();
+        tombolMulai.onClick.AddListener(BunyiKlik);
+        tombolBantuan.onClick.AddListener(BunyiKlik);
 
         panelBantuan.alpha = 0f;
         panelHasil.SetActive(false);
+
+        // Panel info sedikit dipertinggi untuk baris rekor (tepi atas tetap di tempat)
+        RectTransform rtInfo = panelInfo.GetComponent<RectTransform>();
+        const float tambahan = 44f;
+        rtInfo.sizeDelta += new Vector2(0f, tambahan);
+        rtInfo.anchoredPosition -= new Vector2(0f, tambahan * (1f - rtInfo.pivot.y));
 
         if (tampilkanMenuDiAwal) BukaMenu();
         else { panelMenu.SetActive(false); sudahMulai = true; BukaBantuan(Bantuan.Jalan); }
@@ -84,8 +103,8 @@ public class ManageUI : MonoBehaviour
         else if (jeda && !bantuanTerbuka && Time.frameCount > frameBukaJeda && Input.GetKeyDown(KeyCode.Escape))
             TutupJeda();
 
-        if (diMenu) PutarKameraMenu();
-        if (diMenu || jeda) panelMenu.SetActive(!bantuanTerbuka);   
+        if (diMenu && !sedangTur) PutarKameraMenu();
+        if (diMenu || jeda) panelMenu.SetActive(!bantuanTerbuka && !sedangTur);
 
         // HUD
         bool tampilHUD = (main || mainBebek) && !diMenu;
@@ -94,15 +113,19 @@ public class ManageUI : MonoBehaviour
         barTenaga.SetActive(main && !diMenu);          
         if (main) HUDLemparKaleng();
         else if (mainBebek) HUDTembakBebek();
+        else kunciHUD = int.MinValue;
 
         // Petunjuk bawah layar
-        if (diMenu || jeda) teksPetunjuk.text = "";
-        else if (naik) teksPetunjuk.text = "<b>Q</b> turun";
-        else if (main || mainBebek) teksPetunjuk.text = "<b>Q</b> keluar   •   <b>R</b> ulang";
-        else if (interaksi.Dekat) teksPetunjuk.text = "Tekan <b>E</b> untuk bermain " + interaksi.namaStan;
-        else if (interaksiBebek != null && interaksiBebek.Dekat) teksPetunjuk.text = "Tekan <b>E</b> untuk bermain " + interaksiBebek.namaStan;
-        else if (bianglala != null && bianglala.Dekat) teksPetunjuk.text = "Tekan <b>E</b> untuk naik Bianglala";
-        else teksPetunjuk.text = "";
+        string petunjuk;
+        if (sedangTur) petunjuk = "Tekan tombol apa saja untuk kembali";
+        else if (diMenu || jeda) petunjuk = "";
+        else if (naik) petunjuk = "<b>Q</b> turun";
+        else if (main || mainBebek) petunjuk = "<b>Q</b> keluar   •   <b>R</b> ulang";
+        else if (interaksi.Dekat) petunjuk = "Tekan <b>E</b> untuk bermain " + interaksi.namaStan;
+        else if (interaksiBebek != null && interaksiBebek.Dekat) petunjuk = "Tekan <b>E</b> untuk bermain " + interaksiBebek.namaStan;
+        else if (bianglala != null && bianglala.Dekat) petunjuk = "Tekan <b>E</b> untuk naik Bianglala";
+        else petunjuk = "";
+        if (petunjuk != petunjukTerakhir) { teksPetunjuk.text = petunjuk; petunjukTerakhir = petunjuk; }
 
         teksTombolH.gameObject.SetActive(!diMenu && !jeda);
 
@@ -132,11 +155,18 @@ public class ManageUI : MonoBehaviour
     // HUD
     void HUDLemparKaleng()
     {
-        teksInfo.text =
-            "<b>RONDE " + manage.Ronde + "/" + manage.JumlahRonde + "</b>\n" +
-            "Skor     <b>" + manage.Skor + "</b>\n" +
-            "Bola     <b>" + manage.SisaBola + "</b> / " + manage.TingkatSekarang.jumlahBola + "\n" +
-            "Kaleng   <b>" + manage.susunan.JumlahJatuh + "</b> / " + manage.susunan.JumlahKaleng;
+        int jatuh = manage.susunan.JumlahJatuh;
+        int kunci = Kunci(1, manage.Ronde, manage.Skor, manage.SisaBola, jatuh, manage.susunan.JumlahKaleng, manage.Rekor);
+        if (kunci != kunciHUD)
+        {
+            kunciHUD = kunci;
+            teksInfo.text =
+                "<b>RONDE " + manage.Ronde + "/" + manage.JumlahRonde + "</b>\n" +
+                "Skor     <b>" + manage.Skor + "</b>\n" +
+                "Bola     <b>" + manage.SisaBola + "</b> / " + manage.TingkatSekarang.jumlahBola + "\n" +
+                "Kaleng   <b>" + jatuh + "</b> / " + manage.susunan.JumlahKaleng + "\n" +
+                "<size=80%><color=#FFD84A>Rekor  " + manage.Rekor + "</color></size>";
+        }
 
         float t = lemparBola.Tenaga;
         isiTenaga.localScale = new Vector3(t, 1f, 1f);
@@ -145,12 +175,30 @@ public class ManageUI : MonoBehaviour
 
     void HUDTembakBebek()
     {
-        string mulai = manageBebek.StatusSekarang == ManageTembakBebek.Status.Siap
-            ? "\n<size=80%><color=#FFD84A>Tembak untuk mulai!</color></size>" : "";
+        bool siap = manageBebek.StatusSekarang == ManageTembakBebek.Status.Siap;
+        int detik = Mathf.CeilToInt(manageBebek.SisaWaktu);
+        int kunci = Kunci(2, detik, manageBebek.Skor, siap ? 1 : 0, Mathf.RoundToInt(manageBebek.Rekor * 10f), 0, 0);
+        if (kunci == kunciHUD) return;
+        kunciHUD = kunci;
+
+        string mulai = siap ? "\n<size=80%><color=#FFD84A>Tembak untuk mulai!</color></size>" : "";
+        string rekor = manageBebek.Rekor > 0f
+            ? "\n<size=80%><color=#FFD84A>Rekor  " + manageBebek.Rekor.ToString("F1") + " dtk</color></size>" : "";
         teksInfo.text =
             "<b>TEMBAK BEBEK</b>\n" +
-            "Waktu    <b>" + Mathf.CeilToInt(manageBebek.SisaWaktu) + "</b> dtk\n" +
-            "Skor     <b>" + manageBebek.Skor + "</b> / " + manageBebek.skorTarget + mulai;
+            "Waktu    <b>" + detik + "</b> dtk\n" +
+            "Skor     <b>" + manageBebek.Skor + "</b> / " + manageBebek.skorTarget + mulai + rekor;
+    }
+
+    static int Kunci(int a, int b, int c, int d, int e, int f, int g)
+    {
+        unchecked
+        {
+            int h = 17;
+            h = h * 31 + a; h = h * 31 + b; h = h * 31 + c; h = h * 31 + d;
+            h = h * 31 + e; h = h * 31 + f; h = h * 31 + g;
+            return h;
+        }
     }
 
     // Bantuan
@@ -165,7 +213,8 @@ public class ManageUI : MonoBehaviour
                 "<b>Mouse</b>   melihat sekeliling\n" +
                 "<b>E</b>   interaksi (stan / bianglala)\n" +
                 "<b>Esc</b>   menu / jeda\n" +
-                "<b>H</b>   buka/tutup bantuan\n";
+                "<b>H</b>   buka/tutup bantuan\n" +
+                "<size=85%><b>F12</b> foto   <b>F2</b> sembunyikan UI   <b>F3</b> info performa</size>\n";
         }
         else if (jenis == Bantuan.Lempar)
         {
@@ -209,7 +258,8 @@ public class ManageUI : MonoBehaviour
         {
             TampilHasil(true, "SELAMAT!",
                 "Semua " + manage.JumlahRonde + " ronde selesai\n" +
-                "Skor akhir: <b>" + manage.Skor + "</b>\n\n" +
+                "Skor akhir: <b>" + manage.Skor + "</b>\n" +
+                TeksRekor(manage.RekorBaru, "Rekor: " + manage.Rekor) + "\n\n" +
                 "<size=80%><b>R</b> main lagi   •   <b>Q</b> keluar</size>");
             return true;
         }
@@ -217,7 +267,8 @@ public class ManageUI : MonoBehaviour
         {
             TampilHasil(false, "BOLA HABIS!",
                 "Masih ada kaleng yang berdiri\n" +
-                "Skor: <b>" + manage.Skor + "</b>\n\n" +
+                "Skor: <b>" + manage.Skor + "</b>\n" +
+                TeksRekor(manage.RekorBaru, "Rekor: " + manage.Rekor) + "\n\n" +
                 "<size=80%>Kembali ke ronde 1...</size>");
             return true;
         }
@@ -230,8 +281,9 @@ public class ManageUI : MonoBehaviour
         if (s == ManageTembakBebek.Status.Menang)
         {
             TampilHasil(true, "SELAMAT!",
-                "Waktu permainan: " + Mathf.CeilToInt(manageBebek.durasi - manageBebek.SisaWaktu) + " detik\n" +
-                "Skor: <b>" + manageBebek.Skor + "</b> / " + manageBebek.skorTarget + "\n\n" +
+                "Waktu permainan: " + manageBebek.WaktuMain.ToString("F1") + " detik\n" +
+                "Skor: <b>" + manageBebek.Skor + "</b> / " + manageBebek.skorTarget + "\n" +
+                TeksRekor(manageBebek.RekorBaru, "Rekor tercepat: " + manageBebek.Rekor.ToString("F1") + " dtk") + "\n\n" +
                 "<size=80%><b>R</b> main lagi   •   <b>Q</b> keluar</size>");
             return true;
         }
@@ -244,6 +296,12 @@ public class ManageUI : MonoBehaviour
             return true;
         }
         return false;
+    }
+
+    static string TeksRekor(bool baru, string isi)
+    {
+        return baru ? "<voffset=-0.5em><color=#FFD84A><b>REKOR BARU!</b></color></voffset>"
+        : "<voffset=-0.5em><size=85%>" + isi + "</size></voffset>";
     }
 
     void TampilHasil(bool menang, string judul, string detail)
@@ -259,6 +317,7 @@ public class ManageUI : MonoBehaviour
     {
         diMenu = true;
         panelMenu.SetActive(true);
+        AturTombolTur(true);
         pemain.bisaBergerak = false;
 
         if (pemain.kamera == null) pemain.kamera = Camera.main.transform;
@@ -300,6 +359,58 @@ public class ManageUI : MonoBehaviour
         if (teksMulai != null) teksMulai.text = "Lanjut";
     }
 
+    // ---------------- Tur kamera ----------------
+
+    void BuatTombolTur()
+    {
+        RectTransform rtKeluar = tombolKeluar.GetComponent<RectTransform>();
+        posisiKeluarAsal = rtKeluar.anchoredPosition;
+
+        // Tombol baru = salinan tombol Bantuan, diletakkan di posisi tombol Keluar
+        tombolTur = Instantiate(tombolBantuan, tombolBantuan.transform.parent);
+        tombolTur.name = "TurKamera";
+        tombolTur.onClick = new Button.ButtonClickedEvent();
+        tombolTur.onClick.AddListener(BunyiKlik);
+        tombolTur.onClick.AddListener(MulaiTur);
+        tombolTur.GetComponent<RectTransform>().anchoredPosition = posisiKeluarAsal;
+        TMP_Text label = tombolTur.GetComponentInChildren<TMP_Text>();
+        if (label != null) label.text = "Tur Kamera";
+        tombolTur.transform.SetSiblingIndex(tombolKeluar.transform.GetSiblingIndex());
+        AturTombolTur(true);
+    }
+
+    // Menu utama: Mulai, Bantuan, Tur Kamera, Keluar. Menu jeda: tanpa Tur Kamera.
+    void AturTombolTur(bool tampil)
+    {
+        if (tombolTur == null) return;
+        tombolTur.gameObject.SetActive(tampil);
+        float jarak = tombolBantuan.GetComponent<RectTransform>().anchoredPosition.y
+                    - tombolMulai.GetComponent<RectTransform>().anchoredPosition.y;   // -110 di scene
+        tombolKeluar.GetComponent<RectTransform>().anchoredPosition =
+            tampil ? posisiKeluarAsal + new Vector2(0f, jarak) : posisiKeluarAsal;
+    }
+
+    void MulaiTur()
+    {
+        if (turKamera == null) turKamera = FindFirstObjectByType<TurKamera>();
+        if (turKamera == null) turKamera = gameObject.AddComponent<TurKamera>();
+        if (kamera == null) return;
+        sedangTur = true;
+        panelMenu.SetActive(false);
+        turKamera.Mulai(kamera, SelesaiTur);
+    }
+
+    void SelesaiTur()
+    {
+        sedangTur = false;
+        if (diMenu) panelMenu.SetActive(true);
+    }
+
+    void BunyiKlik()
+    {
+        EfekSuara.Mainkan(EfekSuara.Jenis.Klik, 0.6f);
+    }
+
     void TombolKeluar()
     {
         Time.timeScale = 1f;
@@ -317,6 +428,7 @@ public class ManageUI : MonoBehaviour
         jeda = true;
         frameBukaJeda = Time.frameCount;
         panelMenu.SetActive(true);
+        AturTombolTur(false);
         pemain.bisaBergerak = false;
         pemain.KunciKursor(false);
         Time.timeScale = 0f;             

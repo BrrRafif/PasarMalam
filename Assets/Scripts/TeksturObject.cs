@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [ExecuteAlways]
@@ -7,14 +8,26 @@ public class TeksturObject : MonoBehaviour
     public enum Jenis { Garis, Rumput, Kayu }
 
     public Jenis jenis = Jenis.Garis;
-    [Range(16, 1024)] public int ukuran = 256;  
+    [Range(16, 1024)] public int ukuran = 256;
     public Color warnaA = Color.red;
     public Color warnaB = Color.white;
     public int jumlahGaris = 8;                   // Garis & Kayu
     public float skalaNoise = 10f;                // Rumput & Kayu
-    public Vector2 tiling = Vector2.one;        
+    public Vector2 tiling = Vector2.one;
 
-    Texture2D tex;
+    // Cache tekstur bersama: objek dengan parameter yang sama memakai Texture2D yang sama.
+    // Di scene ada 44 objek bertekstur tetapi hanya 18 kombinasi parameter unik,
+    // sehingga jumlah tekstur yang dibangkitkan dan memori GPU turun lebih dari separuh.
+    class EntriCache
+    {
+        public Texture2D tekstur;
+        public int pemakai;
+    }
+    static readonly Dictionary<string, EntriCache> cache = new Dictionary<string, EntriCache>();
+
+    public static int JumlahTeksturUnik { get { return cache.Count; } }
+
+    string kunciDipakai;
     MaterialPropertyBlock mpb;
     bool perluUpdate;
 
@@ -29,15 +42,15 @@ public class TeksturObject : MonoBehaviour
 
     void OnDisable()
     {
-        HapusTekstur();
+        LepasTekstur();
         Renderer r = GetComponent<Renderer>();
         if (r != null) r.SetPropertyBlock(null);
     }
 
     public void Terapkan()
     {
-        HapusTekstur();
-        tex = BuatTekstur();
+        LepasTekstur();
+        Texture2D tex = AmbilTekstur();
 
         Renderer r = GetComponent<Renderer>();
         if (mpb == null) mpb = new MaterialPropertyBlock();
@@ -48,25 +61,65 @@ public class TeksturObject : MonoBehaviour
         r.SetPropertyBlock(mpb);
     }
 
+    string BuatKunci()
+    {
+        return (int)jenis + "|" + ukuran + "|" + ColorUtility.ToHtmlStringRGBA(warnaA) + "|" +
+               ColorUtility.ToHtmlStringRGBA(warnaB) + "|" + jumlahGaris + "|" + skalaNoise.ToString("R");
+    }
+
+    Texture2D AmbilTekstur()
+    {
+        string kunci = BuatKunci();
+        if (!cache.TryGetValue(kunci, out EntriCache entri) || entri.tekstur == null)
+        {
+            entri = new EntriCache { tekstur = BuatTekstur(), pemakai = 0 };
+            cache[kunci] = entri;
+        }
+        entri.pemakai++;
+        kunciDipakai = kunci;
+        return entri.tekstur;
+    }
+
+    void LepasTekstur()
+    {
+        if (kunciDipakai == null) return;
+        if (cache.TryGetValue(kunciDipakai, out EntriCache entri))
+        {
+            entri.pemakai--;
+            if (entri.pemakai <= 0)
+            {
+                if (entri.tekstur != null)
+                {
+                    if (Application.isPlaying) Destroy(entri.tekstur);
+                    else DestroyImmediate(entri.tekstur);
+                }
+                cache.Remove(kunciDipakai);
+            }
+        }
+        kunciDipakai = null;
+    }
+
     Texture2D BuatTekstur()
     {
         Texture2D t = new Texture2D(ukuran, ukuran, TextureFormat.RGBA32, true);
+        t.name = "Prosedural_" + jenis + "_" + ukuran;
         t.wrapMode = TextureWrapMode.Repeat;
         t.filterMode = FilterMode.Bilinear;
+        t.anisoLevel = 4;
         t.hideFlags = HideFlags.DontSave;
 
-        Color[] piksel = new Color[ukuran * ukuran];
+        Color32[] piksel = new Color32[ukuran * ukuran];
         for (int y = 0; y < ukuran; y++)
         {
             for (int x = 0; x < ukuran; x++)
             {
-                float u = (float)x / ukuran; 
-                float v = (float)y / ukuran; 
+                float u = (float)x / ukuran;
+                float v = (float)y / ukuran;
                 piksel[y * ukuran + x] = HitungWarna(u, v);
             }
         }
-        t.SetPixels(piksel);
-        t.Apply(true);
+        t.SetPixels32(piksel);
+        t.Apply(true, true);   // buat mipmap lalu lepas salinan di CPU (hemat memori)
         return t;
     }
 
@@ -105,13 +158,5 @@ public class TeksturObject : MonoBehaviour
     static float Perlin(float u, float v, float skala)
     {
         return Mathf.PerlinNoise(u * skala + 100f, v * skala + 100f);
-    }
-
-    void HapusTekstur()
-    {
-        if (tex == null) return;
-        if (Application.isPlaying) Destroy(tex);
-        else DestroyImmediate(tex);
-        tex = null;
     }
 }

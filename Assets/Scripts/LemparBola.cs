@@ -81,6 +81,7 @@ public class LemparBola : MonoBehaviour
         Vector3 arah = (titikKamera.forward + titikKamera.up * 0.06f).normalized;
         rb.linearVelocity = arah * Mathf.Lerp(kecepatanMin, kecepatanMax, tenaga);
 
+        EfekSuara.MainkanDi(EfekSuara.Jenis.Lempar, bola.transform.position, 0.5f + 0.5f * tenaga, 0.9f + 0.3f * tenaga);
         Destroy(bola, lamaBolaHilang);
         daftarBola.Add(bola);
         if (manajer != null) manajer.BolaDilempar();

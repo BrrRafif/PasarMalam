@@ -23,6 +23,7 @@ public class BarisBebek : MonoBehaviour
     public int peluangMerah = 12;    
 
     readonly List<Bebek> daftar = new List<Bebek>();
+    MaterialPropertyBlock mpb;   // dipakai ulang agar tidak membuat objek baru setiap bebek berganti warna
 
     void Start()
     {
@@ -97,7 +98,7 @@ public class BarisBebek : MonoBehaviour
         else if (r < peluangMerah + peluangHijau) { c = warnaHijau; b.nilai = 20; }
         else { c = warnaKuning; b.nilai = 10; }
 
-        MaterialPropertyBlock mpb = new MaterialPropertyBlock();
+        if (mpb == null) mpb = new MaterialPropertyBlock();
         foreach (Renderer rd in b.GetComponentsInChildren<Renderer>())
         {
             rd.GetPropertyBlock(mpb);

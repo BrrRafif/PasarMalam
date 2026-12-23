@@ -8,3 +8,26 @@
 Editor/
 .history/
 Assets/.history/
+# Hasil alat dokumentasi (F12 / F4)
+/[Ss]creenshots/
+
+# File IDE & sistem
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.suo
+*.user
+*.pidb.meta
+*.pdb.meta
+.DS_Store
+Thumbs.db
+
+# Build & crash
+*.apk
+*.aab
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+sysinfo.txt
+crashlytics-build.properties
